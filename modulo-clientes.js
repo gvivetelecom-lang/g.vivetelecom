@@ -50,6 +50,8 @@ function useClientes({ estadoFiltro, busqueda }) {
           filas = filas.filter(
             (c) =>
               c.nombre?.toLowerCase().includes(q) ||
+              c.razonSocial?.toLowerCase().includes(q) ||
+              c.nombreFantasia?.toLowerCase().includes(q) ||
               c.codigo?.toLowerCase().includes(q) ||
               c.documento?.toLowerCase().includes(q)
           );
@@ -79,10 +81,34 @@ function useClientes({ estadoFiltro, busqueda }) {
 // Tabla de clientes
 // ---------------------------------------------------------------------
 
+// Persona física / jurídica. Clientes viejos no tienen el campo guardado:
+// se infiere (con razón social o tipo "corporativo" => jurídica).
+function tipoPersonaDe(c) {
+  return c.tipoPersona ?? ((c.razonSocial || c.tipoCliente === 'corporativo') ? 'juridica' : 'fisica');
+}
+
+function SelectorTipoPersona({ valor, onCambio }) {
+  const opcion = (v, etiqueta) => html`
+    <label style=${{ display: 'inline-flex', alignItems: 'center', gap: '6px', marginRight: '20px', marginBottom: 0, cursor: 'pointer' }}>
+      <input type="radio" name="tipoPersona" value=${v} checked=${valor === v} onChange=${() => onCambio(v)} style=${{ width: 'auto' }} />
+      ${etiqueta}
+    </label>
+  `;
+  return html`
+    <div class="campo">
+      <label>Tipo de persona</label>
+      <div>
+        ${opcion('fisica', 'Persona física')}
+        ${opcion('juridica', 'Persona jurídica')}
+      </div>
+    </div>
+  `;
+}
+
 function FormularioAltaCliente({ usuarioId, onCompletado, onCancelar }) {
   const [form, setForm] = useState({
     codigo: `CLI-${Date.now().toString().slice(-6)}`,
-    nombre: '', documento: '', ruc: '', tipoCliente: 'residencial',
+    nombre: '', documento: '', ruc: '', tipoCliente: 'residencial', tipoPersona: 'fisica',
     razonSocial: '', nombreFantasia: '',
     telefono: '', email: '', direccion: '', ciudad: '', zona: '',
   });
@@ -97,6 +123,10 @@ function FormularioAltaCliente({ usuarioId, onCompletado, onCancelar }) {
       setError('Nombre y documento son obligatorios.');
       return;
     }
+    if (form.tipoPersona === 'juridica' && !form.razonSocial.trim()) {
+      setError('Una persona jurídica debe tener razón social.');
+      return;
+    }
 
     setEnviando(true);
     setError(null);
@@ -105,8 +135,8 @@ function FormularioAltaCliente({ usuarioId, onCompletado, onCancelar }) {
         ...form,
         ruc: form.ruc || null,
         email: form.email || null,
-        razonSocial: form.razonSocial.trim() || null,
-        nombreFantasia: form.nombreFantasia.trim() || null,
+        razonSocial: form.tipoPersona === 'juridica' ? form.razonSocial.trim() : null,
+        nombreFantasia: form.tipoPersona === 'juridica' ? (form.nombreFantasia.trim() || null) : null,
         coordenadas: null,
         estadoComercial: 'pendiente',
         ejecutivoResponsable: usuarioId,
@@ -147,6 +177,8 @@ function FormularioAltaCliente({ usuarioId, onCompletado, onCancelar }) {
           </div>
         </div>
 
+        <${SelectorTipoPersona} valor=${form.tipoPersona} onCambio=${(v) => setForm((f) => ({ ...f, tipoPersona: v }))} />
+
         <div class="flex gap-16" style=${{ flexWrap: 'wrap' }}>
           <div class="campo" style=${{ flex: '1 1 160px' }}>
             <label>Documento</label>
@@ -166,11 +198,11 @@ function FormularioAltaCliente({ usuarioId, onCompletado, onCancelar }) {
           </div>
         </div>
 
-        ${form.tipoCliente === 'corporativo' && html`
+        ${form.tipoPersona === 'juridica' && html`
           <div class="flex gap-16" style=${{ flexWrap: 'wrap' }}>
             <div class="campo" style=${{ flex: '1 1 260px' }}>
-              <label>Razón social</label>
-              <input type="text" value=${form.razonSocial} onInput=${set('razonSocial')} placeholder="Nombre legal registrado" />
+              <label>Razón social (obligatoria)</label>
+              <input type="text" value=${form.razonSocial} onInput=${set('razonSocial')} placeholder="Nombre legal registrado" required />
             </div>
             <div class="campo" style=${{ flex: '1 1 200px' }}>
               <label>Nombre de fantasía</label>
@@ -246,7 +278,7 @@ function TablaClientes({ onSeleccionar, usuarioId }) {
             <label>Buscar</label>
             <input
               type="text"
-              placeholder="Nombre, código o documento…"
+              placeholder="Nombre, razón social, código o documento…"
               value=${busqueda}
               onInput=${(e) => setBusqueda(e.target.value)}
             />
@@ -277,6 +309,7 @@ function TablaClientes({ onSeleccionar, usuarioId }) {
                   <tr style=${{ borderBottom: '1px solid var(--color-borde)', textAlign: 'left' }}>
                     <th style=${estiloTh}>Código</th>
                     <th style=${estiloTh}>Cliente</th>
+                    <th style=${estiloTh}>Razón social</th>
                     <th style=${estiloTh}>Documento</th>
                     <th style=${estiloTh}>Ciudad / Zona</th>
                     <th style=${estiloTh}>Estado</th>
@@ -289,6 +322,7 @@ function TablaClientes({ onSeleccionar, usuarioId }) {
                       <tr key=${c.id} style=${{ borderBottom: '1px solid var(--color-borde)', cursor: 'pointer' }} onClick=${() => onSeleccionar(c.id)}>
                         <td style=${estiloTd} class="mono">${c.codigo}</td>
                         <td style=${estiloTd}>${c.nombre}</td>
+                        <td style=${estiloTd} class="texto-secundario">${c.razonSocial || '—'}</td>
                         <td style=${estiloTd} class="texto-secundario">${c.documento || c.ruc || '—'}</td>
                         <td style=${estiloTd} class="texto-secundario">${c.ciudad ?? '—'} ${c.zona ? `/ ${c.zona}` : ''}</td>
                         <td style=${estiloTd}><${EtiquetaEstadoCliente} estado=${c.estadoComercial} /></td>
@@ -353,6 +387,7 @@ function FormularioEditarCliente({ cliente, usuarioId, onCancelar, onCompletado 
     documento: cliente.documento ?? '',
     ruc: cliente.ruc ?? '',
     tipoCliente: cliente.tipoCliente ?? 'residencial',
+    tipoPersona: tipoPersonaDe(cliente),
     razonSocial: cliente.razonSocial ?? '',
     nombreFantasia: cliente.nombreFantasia ?? '',
     telefono: cliente.telefono ?? '',
@@ -373,12 +408,17 @@ function FormularioEditarCliente({ cliente, usuarioId, onCancelar, onCompletado 
       setError('Nombre y documento son obligatorios.');
       return;
     }
+    if (form.tipoPersona === 'juridica' && !form.razonSocial.trim()) {
+      setError('Una persona jurídica debe tener razón social.');
+      return;
+    }
 
     const nuevos = {
       nombre: form.nombre.trim(),
       documento: form.documento.trim(),
       ruc: form.ruc.trim() || null,
       tipoCliente: form.tipoCliente,
+      tipoPersona: form.tipoPersona,
       telefono: form.telefono.trim(),
       email: form.email.trim() || null,
       direccion: form.direccion.trim(),
@@ -386,12 +426,10 @@ function FormularioEditarCliente({ cliente, usuarioId, onCancelar, onCompletado 
       zona: form.zona.trim(),
       observaciones: form.observaciones.trim(),
     };
-    // Razón social / fantasía solo se tocan si el cliente es corporativo,
-    // para no borrar datos por un cambio de tipo hecho por error.
-    if (form.tipoCliente === 'corporativo') {
-      nuevos.razonSocial = form.razonSocial.trim() || null;
-      nuevos.nombreFantasia = form.nombreFantasia.trim() || null;
-    }
+    // Persona jurídica: razón social obligatoria (validada arriba) y fantasía
+    // opcional. Persona física: ambas se limpian.
+    nuevos.razonSocial = form.tipoPersona === 'juridica' ? form.razonSocial.trim() : null;
+    nuevos.nombreFantasia = form.tipoPersona === 'juridica' ? (form.nombreFantasia.trim() || null) : null;
 
     // Se envían solo los campos que cambiaron (null, undefined y '' cuentan igual).
     const cambios = {};
@@ -436,6 +474,8 @@ function FormularioEditarCliente({ cliente, usuarioId, onCancelar, onCompletado 
           <input type="text" value=${form.nombre} onInput=${set('nombre')} required />
         </div>
 
+        <${SelectorTipoPersona} valor=${form.tipoPersona} onCambio=${(v) => setForm((f) => ({ ...f, tipoPersona: v }))} />
+
         <div class="flex gap-16" style=${{ flexWrap: 'wrap' }}>
           <div class="campo" style=${{ flex: '1 1 160px' }}>
             <label>Documento</label>
@@ -455,11 +495,11 @@ function FormularioEditarCliente({ cliente, usuarioId, onCancelar, onCompletado 
           </div>
         </div>
 
-        ${form.tipoCliente === 'corporativo' && html`
+        ${form.tipoPersona === 'juridica' && html`
           <div class="flex gap-16" style=${{ flexWrap: 'wrap' }}>
             <div class="campo" style=${{ flex: '1 1 260px' }}>
-              <label>Razón social</label>
-              <input type="text" value=${form.razonSocial} onInput=${set('razonSocial')} placeholder="Nombre legal registrado" />
+              <label>Razón social (obligatoria)</label>
+              <input type="text" value=${form.razonSocial} onInput=${set('razonSocial')} placeholder="Nombre legal registrado" required />
             </div>
             <div class="campo" style=${{ flex: '1 1 200px' }}>
               <label>Nombre de fantasía</label>
@@ -644,6 +684,7 @@ function FichaCliente({ clienteId, volver, usuarioId, rol }) {
             <div class="card" style=${{ marginBottom: '16px' }}>
               <div class="card-titulo">Información general</div>
               <div class="flex gap-16" style=${{ flexWrap: 'wrap' }}>
+                <${CampoInfo} etiqueta="Tipo de persona" valor=${tipoPersonaDe(cliente) === 'juridica' ? 'Persona jurídica' : 'Persona física'} />
                 ${cliente.razonSocial && html`<${CampoInfo} etiqueta="Razón social" valor=${cliente.razonSocial} />`}
                 ${cliente.nombreFantasia && html`<${CampoInfo} etiqueta="Nombre de fantasía" valor=${cliente.nombreFantasia} />`}
                 <${CampoInfo} etiqueta="Documento" valor=${cliente.documento || cliente.ruc} />
