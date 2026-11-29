@@ -135,8 +135,8 @@ function FormularioAltaCliente({ usuarioId, onCompletado, onCancelar }) {
         ...form,
         ruc: form.ruc || null,
         email: form.email || null,
-        razonSocial: form.tipoPersona === 'juridica' ? form.razonSocial.trim() : null,
-        nombreFantasia: form.tipoPersona === 'juridica' ? (form.nombreFantasia.trim() || null) : null,
+        razonSocial: form.razonSocial.trim() || null,
+        nombreFantasia: form.nombreFantasia.trim() || null,
         coordenadas: null,
         estadoComercial: 'pendiente',
         ejecutivoResponsable: usuarioId,
@@ -198,11 +198,11 @@ function FormularioAltaCliente({ usuarioId, onCompletado, onCancelar }) {
           </div>
         </div>
 
-        ${form.tipoPersona === 'juridica' && html`
+        ${html`
           <div class="flex gap-16" style=${{ flexWrap: 'wrap' }}>
             <div class="campo" style=${{ flex: '1 1 260px' }}>
-              <label>Razón social (obligatoria)</label>
-              <input type="text" value=${form.razonSocial} onInput=${set('razonSocial')} placeholder="Nombre legal registrado" required />
+              <label>Razón social ${form.tipoPersona === 'juridica' ? '(obligatoria)' : '(opcional)'}</label>
+              <input type="text" value=${form.razonSocial} onInput=${set('razonSocial')} placeholder="Nombre legal registrado" required=${form.tipoPersona === 'juridica'} />
             </div>
             <div class="campo" style=${{ flex: '1 1 200px' }}>
               <label>Nombre de fantasía</label>
@@ -426,10 +426,10 @@ function FormularioEditarCliente({ cliente, usuarioId, onCancelar, onCompletado 
       zona: form.zona.trim(),
       observaciones: form.observaciones.trim(),
     };
-    // Persona jurídica: razón social obligatoria (validada arriba) y fantasía
-    // opcional. Persona física: ambas se limpian.
-    nuevos.razonSocial = form.tipoPersona === 'juridica' ? form.razonSocial.trim() : null;
-    nuevos.nombreFantasia = form.tipoPersona === 'juridica' ? (form.nombreFantasia.trim() || null) : null;
+    // Razón social obligatoria solo para persona jurídica (validado arriba);
+    // en una persona física puede cargarse igual y nunca se borra sola.
+    nuevos.razonSocial = form.razonSocial.trim() || null;
+    nuevos.nombreFantasia = form.nombreFantasia.trim() || null;
 
     // Se envían solo los campos que cambiaron (null, undefined y '' cuentan igual).
     const cambios = {};
@@ -495,11 +495,11 @@ function FormularioEditarCliente({ cliente, usuarioId, onCancelar, onCompletado 
           </div>
         </div>
 
-        ${form.tipoPersona === 'juridica' && html`
+        ${html`
           <div class="flex gap-16" style=${{ flexWrap: 'wrap' }}>
             <div class="campo" style=${{ flex: '1 1 260px' }}>
-              <label>Razón social (obligatoria)</label>
-              <input type="text" value=${form.razonSocial} onInput=${set('razonSocial')} placeholder="Nombre legal registrado" required />
+              <label>Razón social ${form.tipoPersona === 'juridica' ? '(obligatoria)' : '(opcional)'}</label>
+              <input type="text" value=${form.razonSocial} onInput=${set('razonSocial')} placeholder="Nombre legal registrado" required=${form.tipoPersona === 'juridica'} />
             </div>
             <div class="campo" style=${{ flex: '1 1 200px' }}>
               <label>Nombre de fantasía</label>

@@ -1,5 +1,11 @@
 # CHANGELOG — Sistema Integral de Gestión de Clientes y Red MikroTik (Vive Telecom)
 
+## v1.44
+
+⚠️ Solo toca el lado público. No hay cambios en el servidor interno ni en `firestore.rules`.
+
+- **Razón social y nombre de fantasía siempre visibles** en el alta y en "Editar datos", tanto para persona física como jurídica. La razón social sigue siendo **obligatoria solo para persona jurídica**. Antes, al marcar persona física esos campos se ocultaban y se borraban al guardar; ahora nunca se borran solos.
+
 ## v1.43
 
 ⚠️ Solo toca el lado público. No hay cambios en el servidor interno ni en `firestore.rules`.
