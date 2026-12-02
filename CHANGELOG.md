@@ -1,5 +1,20 @@
 # CHANGELOG — Sistema Integral de Gestión de Clientes y Red MikroTik (Vive Telecom)
 
+## v1.46
+
+⚠️ Solo toca el lado público (repositorio-github-publico). **No hay cambios en el servidor interno ni hace falta reiniciar PM2.** Hay que desplegar `firestore.rules` en Firebase (`firebase deploy --only firestore:rules`); no es parte del servidor, es la configuración de permisos de Firestore, y sin ella el módulo muestra "Sin permiso".
+
+- **Nuevo módulo "Reclamos"** (menú lateral): gestión de tickets con seguimiento hasta su finalización.
+  - **Alta** con número correlativo (`REC-000001`…), cliente (buscador por nombre, razón social, código, documento o RUC), servicio afectado (opcional), categoría, prioridad, canal, asunto y descripción. También se crea desde la ficha del cliente.
+  - **Plazo de atención** según prioridad (urgente 4 h, alta 24 h, media 48 h, baja 72 h) con **semáforo**: verde (en plazo), amarillo (queda menos del 25 % del tiempo), rojo (vencido). Tarjetas y filtros "Por vencer" y "Plazo vencido".
+  - **Reprogramar plazo**: nueva fecha y hora con motivo obligatorio; queda en el historial.
+  - **Estados:** Abierto → Asignado → En proceso ⇄ En espera → Resuelto → Cerrado (o Cancelado). Un reclamo resuelto puede reabrirse. Resolver exige describir la solución; cancelar exige el motivo.
+  - **Lista de técnicos** (botón "Técnicos", para superadmin y admin_red): alta, activar/desactivar, correo opcional del usuario del técnico. Los reclamos se asignan eligiendo de un desplegable y se pueden **reasignar** a otro técnico mientras estén abiertos ("Reasignado de A a B" queda en el historial). "Asignados a mí" y "Asignármelo" funcionan por el correo cargado en el técnico.
+  - **Seguimiento:** historial inmutable de notas, asignaciones, cambios de estado y reprogramaciones (quién y cuándo).
+  - **Ficha del cliente:** nueva tarjeta "Reclamos".
+- **Permisos:** crean y gestionan reclamos superadmin, admin_red, operador, comercial y soporte_tecnico; el auditor solo consulta. Los reclamos no se borran (se cancelan).
+- **Reglas de Firestore:** colecciones nuevas `reclamos` (con `seguimientos`), `tecnicos` y `contadores`.
+
 ## v1.45
 
 ⚠️ Solo toca el lado público. No hay cambios en el servidor interno ni en `firestore.rules`.

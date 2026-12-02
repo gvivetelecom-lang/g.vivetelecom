@@ -6,7 +6,7 @@ const { useState, useEffect, useMemo } = React;
 
 // Versión del sistema — se actualiza en cada entrega, coincide con el
 // CHANGELOG.md del repositorio.
-const VERSION_SISTEMA = 'v1.45';
+const VERSION_SISTEMA = 'v1.46';
 
 // Cuenta documentos de una consulta de forma segura. Usa la
 // agregación count() del servidor cuando está disponible (más rápida
@@ -52,6 +52,7 @@ const MENU = [
   { id: 'cortes', icono: 'fa-calendar-days', label: 'Vencimientos y cortes' },
   { id: 'lotes', icono: 'fa-layer-group', label: 'Operaciones por lote' },
   { id: 'adicionales', icono: 'fa-toolbox', label: 'Servicios adicionales' },
+  { id: 'reclamos', icono: 'fa-headset', label: 'Reclamos' },
   { id: 'alertas', icono: 'fa-triangle-exclamation', label: 'Alertas' },
   { id: 'auditoria', icono: 'fa-clock-rotate-left', label: 'Historial y auditoría' },
   { id: 'usuarios', icono: 'fa-user-shield', label: 'Usuarios y permisos', permiso: 'usuarios.ver' },
@@ -289,6 +290,8 @@ function AppShell({ usuario, rol }) {
           ? html`<${ModuloIPs} usuarioId=${usuario.uid} />`
           : ruta === 'routers'
           ? html`<${ModuloRouters} usuarioId=${usuario.uid} />`
+          : ruta === 'reclamos'
+          ? html`<${ModuloReclamos} usuarioId=${usuario.uid} rol=${rol} navegarACliente=${navegarACliente} />`
           : ruta === 'alertas'
           ? html`<${ModuloAlertas} navegarA=${setRuta} />`
           : ruta === 'usuarios'

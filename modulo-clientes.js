@@ -751,6 +751,8 @@ function FichaCliente({ clienteId, volver, usuarioId, rol }) {
 
       <${TarjetaServiciosAdicionales} clienteId=${clienteId} usuarioId=${usuarioId} />
 
+      <${TarjetaReclamosCliente} clienteId=${clienteId} rol=${rol} />
+
       <div class="card">
         <div class="flex items-center justify-between" style=${{ marginBottom: '16px' }}>
           <div class="card-titulo" style=${{ margin: 0 }}>Servicios (${servicios.length})</div>
