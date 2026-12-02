@@ -18,46 +18,35 @@ function EtiquetaEstadoCliente({ estado }) {
 // clientes" de una — sección 30 de los lineamientos (rendimiento).
 // ---------------------------------------------------------------------
 
-function useClientes({ estadoFiltro, busqueda }) {
-  const [clientes, setClientes] = useState([]);
+function useClientes({ estadoFiltro, busqueda, limite }) {
+  const [crudos, setCrudos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
+  const [total, setTotal] = useState(null);
+  const estadoPrevio = React.useRef(null);
+
+  const hayBusqueda = !!busqueda?.trim();
+  // Al buscar se trae un lote grande para poder filtrar sobre todos los
+  // clientes; sin búsqueda se pagina de a `limite`.
+  const limiteEfectivo = hayBusqueda ? 1000 : limite;
 
   useEffect(() => {
-    setCargando(true);
+    // Solo se muestra "Cargando…" al cambiar de filtro de estado, no al
+    // pedir más filas ni al escribir (evita parpadeo de la tabla).
+    if (estadoPrevio.current !== estadoFiltro) {
+      setCargando(true);
+      estadoPrevio.current = estadoFiltro;
+    }
     setError(null);
 
-    let ref = db.collection('clientes').orderBy('nombre').limit(50);
-
+    let base = db.collection('clientes');
     if (estadoFiltro && estadoFiltro !== 'todos') {
-      ref = db.collection('clientes')
-        .where('estadoComercial', '==', estadoFiltro)
-        .orderBy('nombre')
-        .limit(50);
+      base = base.where('estadoComercial', '==', estadoFiltro);
     }
 
-    const unsub = ref.onSnapshot(
+    const unsub = base.orderBy('nombre').limit(limiteEfectivo).onSnapshot(
       (snap) => {
-        let filas = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-
-        // Búsqueda simple del lado del cliente sobre los 50 ya
-        // cargados. Para búsqueda global real (por documento, IP,
-        // usuario PPPoE, etc.) se usa el buscador de la topbar, que
-        // en el siguiente paso se conecta a una función de búsqueda
-        // dedicada en vez de escanear colecciones completas.
-        if (busqueda?.trim()) {
-          const q = busqueda.trim().toLowerCase();
-          filas = filas.filter(
-            (c) =>
-              c.nombre?.toLowerCase().includes(q) ||
-              c.razonSocial?.toLowerCase().includes(q) ||
-              c.nombreFantasia?.toLowerCase().includes(q) ||
-              c.codigo?.toLowerCase().includes(q) ||
-              c.documento?.toLowerCase().includes(q)
-          );
-        }
-
-        setClientes(filas);
+        setCrudos(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
         setCargando(false);
       },
       (err) => {
@@ -72,9 +61,33 @@ function useClientes({ estadoFiltro, busqueda }) {
     );
 
     return unsub;
-  }, [estadoFiltro, busqueda]);
+  }, [estadoFiltro, limiteEfectivo]);
 
-  return { clientes, cargando, error };
+  // Total real de clientes (con el filtro de estado aplicado).
+  useEffect(() => {
+    let vivo = true;
+    let q = db.collection('clientes');
+    if (estadoFiltro && estadoFiltro !== 'todos') {
+      q = q.where('estadoComercial', '==', estadoFiltro);
+    }
+    contarDocumentos(q)
+      .then((n) => { if (vivo) setTotal(n); })
+      .catch(() => { if (vivo) setTotal(null); });
+    return () => { vivo = false; };
+  }, [estadoFiltro]);
+
+  const clientes = useMemo(() => {
+    if (!hayBusqueda) return crudos;
+    const q = busqueda.trim().toLowerCase();
+    return crudos.filter((c) =>
+      [c.nombre, c.razonSocial, c.nombreFantasia, c.codigo, c.documento, c.ruc]
+        .some((v) => v && String(v).toLowerCase().includes(q))
+    );
+  }, [crudos, busqueda, hayBusqueda]);
+
+  const hayMas = !hayBusqueda && crudos.length >= limite;
+
+  return { clientes, cargando, error, total, hayMas };
 }
 
 // ---------------------------------------------------------------------
@@ -253,7 +266,8 @@ function TablaClientes({ onSeleccionar, usuarioId }) {
   const [estadoFiltro, setEstadoFiltro] = useState('todos');
   const [busqueda, setBusqueda] = useState('');
   const [mostrarAlta, setMostrarAlta] = useState(false);
-  const { clientes, cargando, error } = useClientes({ estadoFiltro, busqueda });
+  const [limite, setLimite] = useState(50);
+  const { clientes, cargando, error, total, hayMas } = useClientes({ estadoFiltro, busqueda, limite });
 
   return html`
     <div>
@@ -278,14 +292,14 @@ function TablaClientes({ onSeleccionar, usuarioId }) {
             <label>Buscar</label>
             <input
               type="text"
-              placeholder="Nombre, razón social, código o documento…"
+              placeholder="Nombre, razón social, código, documento o RUC…"
               value=${busqueda}
               onInput=${(e) => setBusqueda(e.target.value)}
             />
           </div>
           <div class="campo" style=${{ flex: '0 1 220px', marginBottom: 0 }}>
             <label>Estado</label>
-            <select value=${estadoFiltro} onChange=${(e) => setEstadoFiltro(e.target.value)}>
+            <select value=${estadoFiltro} onChange=${(e) => { setEstadoFiltro(e.target.value); setLimite(50); }}>
               <option value="todos">Todos</option>
               <option value="activo">Activos</option>
               <option value="pendiente">Pendientes de instalación</option>
@@ -333,6 +347,19 @@ function TablaClientes({ onSeleccionar, usuarioId }) {
                 </tbody>
               </table>
             `}
+
+        ${!cargando && clientes.length > 0 && html`
+          <div class="flex items-center justify-between gap-16" style=${{ padding: '12px 16px', borderTop: '1px solid var(--color-borde)' }}>
+            <span class="texto-secundario">
+              ${busqueda.trim()
+                ? `${clientes.length} resultado(s) de la búsqueda`
+                : `Mostrando ${clientes.length}${total != null ? ` de ${total}` : ''} clientes`}
+            </span>
+            ${hayMas && html`
+              <button class="btn" onClick=${() => setLimite((l) => l + 50)}>Cargar más</button>
+            `}
+          </div>
+        `}
       </div>
     </div>
   `;

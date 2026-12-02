@@ -1,5 +1,13 @@
 # CHANGELOG — Sistema Integral de Gestión de Clientes y Red MikroTik (Vive Telecom)
 
+## v1.45
+
+⚠️ Solo toca el lado público. No hay cambios en el servidor interno ni en `firestore.rules`.
+
+- **Fix: la tabla de Clientes mostraba solo 50 clientes.** Ahora muestra "Mostrando X de Y clientes" (Y es el total real) y un botón **Cargar más** que agrega 50 por vez.
+- **El buscador ahora busca en todos los clientes**, no solo en los 50 visibles, y además encuentra por **RUC**.
+- Al cambiar el filtro de estado la lista vuelve a los primeros 50.
+
 ## v1.44
 
 ⚠️ Solo toca el lado público. No hay cambios en el servidor interno ni en `firestore.rules`.
