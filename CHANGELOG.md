@@ -1,5 +1,12 @@
 # CHANGELOG — Sistema Integral de Gestión de Clientes y Red MikroTik (Vive Telecom)
 
+## v1.47
+
+⚠️ Solo toca el lado público (repositorio-github-publico). No hay cambios en el servidor interno ni en `firestore.rules`. Hay un archivo nuevo: `logo-vive.png`.
+
+- **Imprimir la orden de atención de un reclamo.** En el detalle del reclamo hay un botón "Imprimir orden" que abre una hoja A4 lista para imprimir o guardar como PDF, con el logo de Vive, el número del reclamo, prioridad, plazo, categoría, descripción, datos del cliente (nombre, documento, teléfono, dirección, ciudad y zona), servicio afectado (plan, usuario PPPoE, IP y S/N de ONU; si el reclamo es general, todos los servicios del cliente), notas previas y un espacio para que el técnico complete diagnóstico, materiales, horas de llegada y salida, si quedó resuelto y las firmas del técnico y del cliente. No se imprime la contraseña PPPoE.
+- Fix: en el formulario de reclamo, el desplegable de servicio afectado no mostraba el usuario PPPoE.
+
 ## v1.46
 
 ⚠️ Solo toca el lado público (repositorio-github-publico). **No hay cambios en el servidor interno ni hace falta reiniciar PM2.** Hay que desplegar `firestore.rules` en Firebase (`firebase deploy --only firestore:rules`); no es parte del servidor, es la configuración de permisos de Firestore, y sin ella el módulo muestra "Sin permiso".

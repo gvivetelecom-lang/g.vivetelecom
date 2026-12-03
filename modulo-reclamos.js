@@ -368,7 +368,7 @@ function FormularioReclamo({ clienteIdFijo, onCancelar, onCompletado }) {
             <label>Servicio afectado (opcional)</label>
             <select value=${servicioId} onChange=${(e) => setServicioId(e.target.value)}>
               <option value="">— General / no aplica —</option>
-              ${servicios.map((s) => html`<option key=${s.id} value=${s.id}>${s.usuarioPppoe ?? s.tipoConexion ?? s.id}${s.ipAsignadaId ? ` · ${s.ipAsignadaId}` : ''}</option>`)}
+              ${servicios.map((s) => html`<option key=${s.id} value=${s.id}>${s.usuarioPPPoE ?? s.tipoConexion ?? s.id}${s.ipAsignadaId ? ` · ${s.ipAsignadaId}` : ''}</option>`)}
             </select>
           </div>`}
 
@@ -486,6 +486,163 @@ function PanelTecnicos({ onCerrar }) {
 }
 
 // ---------------------------------------------------------------------
+// Orden de atención imprimible (para entregar al técnico)
+// ---------------------------------------------------------------------
+
+function escHtmlReclamo(v) {
+  return String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+async function imprimirReclamo(reclamo) {
+  // La ventana se abre YA (dentro del clic) para que el navegador no la
+  // bloquee; después se completa con los datos.
+  const win = window.open('', '_blank');
+  if (!win) throw new Error('ventana-bloqueada');
+  win.document.write('<p style="font-family:sans-serif;padding:24px">Preparando orden de atención…</p>');
+
+  try {
+    const [cliDoc, segSnap, planesSnap] = await Promise.all([
+      db.collection('clientes').doc(reclamo.clienteId).get(),
+      db.collection('reclamos').doc(reclamo.id).collection('seguimientos').orderBy('fecha', 'asc').get(),
+      db.collection('planes').get(),
+    ]);
+    const cli = cliDoc.exists ? cliDoc.data() : {};
+    const planes = {};
+    planesSnap.docs.forEach((d) => { planes[d.id] = d.data().nombre; });
+
+    // Servicio afectado; si el reclamo es general, todos los del cliente
+    let servicios = [];
+    if (reclamo.servicioId) {
+      const sd = await db.collection('servicios').doc(reclamo.servicioId).get();
+      if (sd.exists) servicios = [{ id: sd.id, ...sd.data() }];
+    } else {
+      const ss = await db.collection('servicios').where('clienteId', '==', reclamo.clienteId).get();
+      servicios = ss.docs.map((d) => ({ id: d.id, ...d.data() }));
+    }
+
+    const notas = segSnap.docs.map((d) => d.data()).filter((x) => x.tipo === 'nota').slice(-5);
+    const e = escHtmlReclamo;
+    const logo = new URL('logo-vive.png', window.location.href).href;
+    const linea = (n) => Array.from({ length: n }, () => '<div class="linea"></div>').join('');
+    const dato = (t, v) => `<div class="dato"><span>${e(t)}</span><strong>${e(v || '—')}</strong></div>`;
+    const prio = PRIORIDADES_RECLAMO[reclamo.prioridad]?.etiqueta ?? reclamo.prioridad;
+
+    const filasServicios = servicios.length === 0
+      ? '<tr><td colspan="5">El cliente no tiene servicios cargados.</td></tr>'
+      : servicios.map((sv) => `<tr>
+          <td>${e((sv.tipoConexion ?? '').toUpperCase())}</td>
+          <td>${e(planes[sv.planId] ?? sv.planId)}</td>
+          <td class="mono">${e(sv.usuarioPPPoE)}</td>
+          <td class="mono">${e(sv.ipAsignadaId)}</td>
+          <td class="mono">${e(sv.onuSerial)}</td></tr>`).join('');
+
+    const docHtml = `<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8" />
+<title>Orden de atención ${e(reclamo.numero)}</title>
+<style>
+  @page { size: A4; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 11pt; color: #111; margin: 0; }
+  .mono { font-family: 'Courier New', monospace; font-size: 10pt; }
+  header { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #F26B1D; padding-bottom: 8px; margin-bottom: 12px; }
+  header img { height: 46px; }
+  header .titulo { text-align: right; }
+  header .titulo h1 { margin: 0; font-size: 16pt; }
+  header .titulo .num { font-size: 14pt; font-weight: bold; color: #F26B1D; }
+  h2 { font-size: 10.5pt; text-transform: uppercase; letter-spacing: .04em; background: #f3f3f3; padding: 4px 8px; margin: 14px 0 8px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px; }
+  .dato span { display: block; font-size: 8.5pt; color: #666; text-transform: uppercase; }
+  .dato strong { font-size: 11pt; }
+  .full { grid-column: 1 / -1; }
+  table { width: 100%; border-collapse: collapse; font-size: 10pt; }
+  th, td { border: 1px solid #bbb; padding: 4px 6px; text-align: left; }
+  th { background: #f8f8f8; font-size: 8.5pt; text-transform: uppercase; }
+  .asunto { font-size: 12pt; font-weight: bold; margin-bottom: 4px; }
+  .desc { white-space: pre-wrap; margin: 0; }
+  .linea { border-bottom: 1px solid #888; height: 22px; }
+  .checks span { display: inline-block; margin-right: 18px; }
+  .firmas { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 36px; }
+  .firma { border-top: 1px solid #111; padding-top: 4px; text-align: center; font-size: 9.5pt; }
+  .pie { margin-top: 14px; font-size: 8pt; color: #777; text-align: center; }
+  section { page-break-inside: avoid; }
+</style></head>
+<body>
+<header>
+  <img src="${e(logo)}" alt="Vive" />
+  <div class="titulo"><h1>Orden de atención</h1><div class="num">${e(reclamo.numero)}</div></div>
+</header>
+
+<section>
+  <h2>Reclamo</h2>
+  <div class="grid">
+    ${dato('Prioridad', prio)}
+    ${dato('Categoría', CATEGORIAS_RECLAMO[reclamo.categoria] ?? reclamo.categoria)}
+    ${dato('Fecha del reclamo', fmtFechaHoraReclamo(reclamo.fechaCreacion))}
+    ${dato('Plazo de atención', fmtFechaHoraReclamo(reclamo.fechaLimite))}
+    ${dato('Canal de contacto', CANALES_RECLAMO[reclamo.canal] ?? reclamo.canal)}
+    ${dato('Técnico asignado', reclamo.asignadoA ?? 'Sin asignar')}
+  </div>
+  <div style="margin-top:8px">
+    <div class="asunto">${e(reclamo.asunto)}</div>
+    ${reclamo.descripcion ? `<p class="desc">${e(reclamo.descripcion)}</p>` : ''}
+  </div>
+</section>
+
+<section>
+  <h2>Cliente</h2>
+  <div class="grid">
+    ${dato('Nombre', cli.nombre)}
+    ${dato('Código', cli.codigo)}
+    ${cli.razonSocial ? dato('Razón social', cli.razonSocial) : ''}
+    ${dato('Documento / RUC', cli.documento || cli.ruc)}
+    ${dato('Teléfono', cli.telefono)}
+    ${dato('Ciudad / Zona', [cli.ciudad, cli.zona].filter(Boolean).join(' / '))}
+    <div class="dato full"><span>Dirección</span><strong>${e(cli.direccion || '—')}</strong></div>
+  </div>
+</section>
+
+<section>
+  <h2>${reclamo.servicioId ? 'Servicio afectado' : 'Servicios del cliente'}</h2>
+  <table>
+    <thead><tr><th>Tipo</th><th>Plan</th><th>Usuario PPPoE</th><th>IP</th><th>S/N ONU</th></tr></thead>
+    <tbody>${filasServicios}</tbody>
+  </table>
+</section>
+
+${notas.length > 0 ? `<section><h2>Notas previas</h2>${notas.map((n) => `<p class="desc" style="margin:0 0 4px">• ${e(n.texto)} <span style="color:#777;font-size:8.5pt">(${e(fmtFechaHoraReclamo(n.fecha))})</span></p>`).join('')}</section>` : ''}
+
+<section>
+  <h2>Atención (completa el técnico)</h2>
+  <div class="grid" style="margin-bottom:6px">
+    <div class="dato"><span>Fecha de visita</span><strong>____ / ____ / ________</strong></div>
+    <div class="dato"><span>Hora llegada / salida</span><strong>______ : ______ &nbsp;/&nbsp; ______ : ______</strong></div>
+  </div>
+  <div class="dato"><span>Diagnóstico / trabajo realizado</span></div>
+  ${linea(5)}
+  <div class="dato" style="margin-top:8px"><span>Materiales / equipos utilizados</span></div>
+  ${linea(2)}
+  <p class="checks" style="margin:12px 0 0"><strong>¿Quedó resuelto?</strong> &nbsp; <span>☐ Sí</span><span>☐ No — requiere nueva visita</span><span>☐ Derivar a otra área</span></p>
+</section>
+
+<div class="firmas">
+  <div class="firma">Firma del técnico${reclamo.asignadoA ? ` — ${e(reclamo.asignadoA)}` : ''}</div>
+  <div class="firma">Firma y aclaración del cliente (conformidad)</div>
+</div>
+
+<div class="pie">Vive Telecom S.A. · Orden impresa el ${e(new Date().toLocaleString('es-PY'))}</div>
+<script>window.addEventListener('load', function () { setTimeout(function () { window.print(); }, 300); });<\/script>
+</body></html>`;
+
+    win.document.open();
+    win.document.write(docHtml);
+    win.document.close();
+  } catch (err) {
+    win.close();
+    throw err;
+  }
+}
+
+// ---------------------------------------------------------------------
 // Detalle del reclamo: datos, acciones y línea de tiempo
 // ---------------------------------------------------------------------
 
@@ -554,6 +711,15 @@ function DetalleReclamo({ reclamoId, rol, volver, navegarACliente }) {
   if (reclamo === null) {
     return html`<div><button class="btn btn-secundario" onClick=${volver}>← Volver</button><p class="texto-secundario" style=${{ marginTop: '16px' }}>El reclamo no existe o no tenés permiso para verlo.</p></div>`;
   }
+
+  const imprimir = () => ejecutar(async () => {
+    try { await imprimirReclamo(reclamo); }
+    catch (err) {
+      if (err.message === 'ventana-bloqueada') {
+        setError('El navegador bloqueó la ventana de impresión. Permití las ventanas emergentes para este sitio y probá de nuevo.');
+      } else { throw err; }
+    }
+  });
 
   const agregarNota = () => ejecutar(async () => {
     if (!nota.trim()) return;
@@ -626,6 +792,9 @@ function DetalleReclamo({ reclamoId, rol, volver, navegarACliente }) {
       <div class="flex items-center justify-between gap-16" style=${{ marginBottom: '16px', flexWrap: 'wrap' }}>
         <button class="btn btn-secundario" onClick=${volver}><i class="fa-solid fa-arrow-left"></i> Volver</button>
         <div class="flex items-center gap-8">
+          <button class="btn btn-secundario" onClick=${imprimir} disabled=${trabajando}>
+            <i class="fa-solid fa-print"></i> Imprimir orden
+          </button>
           <${EtiquetaPrioridadReclamo} prioridad=${reclamo.prioridad} />
           <${EtiquetaEstadoReclamo} estado=${reclamo.estado} />
         </div>
