@@ -26,9 +26,14 @@ function useClientes({ estadoFiltro, busqueda, limite }) {
   const estadoPrevio = React.useRef(null);
 
   const hayBusqueda = !!busqueda?.trim();
-  // Al buscar se trae un lote grande para poder filtrar sobre todos los
-  // clientes; sin búsqueda se pagina de a `limite`.
-  const limiteEfectivo = hayBusqueda ? 1000 : limite;
+  const porEstado = !!estadoFiltro && estadoFiltro !== 'todos';
+
+  // Sin filtro de estado: Firestore ordena por nombre y se pagina de a
+  // `limite` (al buscar se trae un lote grande para buscar en todos).
+  // Con filtro de estado: se trae el lote completo SIN orderBy y se ordena
+  // acá, porque where + orderBy en otro campo exige un índice compuesto
+  // que hay que crear a mano en la consola de Firebase.
+  const limiteConsulta = porEstado ? 1000 : (hayBusqueda ? 1000 : limite);
 
   useEffect(() => {
     // Solo se muestra "Cargando…" al cambiar de filtro de estado, no al
@@ -39,17 +44,18 @@ function useClientes({ estadoFiltro, busqueda, limite }) {
     }
     setError(null);
 
-    let base = db.collection('clientes');
-    if (estadoFiltro && estadoFiltro !== 'todos') {
-      base = base.where('estadoComercial', '==', estadoFiltro);
-    }
+    const base = db.collection('clientes');
+    const consulta = porEstado
+      ? base.where('estadoComercial', '==', estadoFiltro).limit(limiteConsulta)
+      : base.orderBy('nombre').limit(limiteConsulta);
 
-    const unsub = base.orderBy('nombre').limit(limiteEfectivo).onSnapshot(
+    const unsub = consulta.onSnapshot(
       (snap) => {
         setCrudos(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
         setCargando(false);
       },
       (err) => {
+        setCrudos([]);
         setError(
           err.code === 'permission-denied'
             ? 'Sin permisos para leer clientes: tu usuario no tiene un rol asignado todavía (revisá roleSync.js) o cerrá y volvé a iniciar sesión.'
@@ -61,31 +67,37 @@ function useClientes({ estadoFiltro, busqueda, limite }) {
     );
 
     return unsub;
-  }, [estadoFiltro, limiteEfectivo]);
+  }, [estadoFiltro, limiteConsulta]);
 
   // Total real de clientes (con el filtro de estado aplicado).
   useEffect(() => {
     let vivo = true;
     let q = db.collection('clientes');
-    if (estadoFiltro && estadoFiltro !== 'todos') {
-      q = q.where('estadoComercial', '==', estadoFiltro);
-    }
+    if (porEstado) q = q.where('estadoComercial', '==', estadoFiltro);
     contarDocumentos(q)
       .then((n) => { if (vivo) setTotal(n); })
       .catch(() => { if (vivo) setTotal(null); });
     return () => { vivo = false; };
   }, [estadoFiltro]);
 
-  const clientes = useMemo(() => {
-    if (!hayBusqueda) return crudos;
-    const q = busqueda.trim().toLowerCase();
-    return crudos.filter((c) =>
-      [c.nombre, c.razonSocial, c.nombreFantasia, c.codigo, c.documento, c.ruc]
-        .some((v) => v && String(v).toLowerCase().includes(q))
-    );
-  }, [crudos, busqueda, hayBusqueda]);
+  // Con filtro de estado el orden por nombre se hace en el navegador
+  const ordenados = useMemo(() => {
+    if (!porEstado) return crudos;
+    return crudos.slice().sort((x, y) => String(x.nombre ?? '').localeCompare(String(y.nombre ?? ''), 'es'));
+  }, [crudos, porEstado]);
 
-  const hayMas = !hayBusqueda && crudos.length >= limite;
+  const clientes = useMemo(() => {
+    if (hayBusqueda) {
+      const q = busqueda.trim().toLowerCase();
+      return ordenados.filter((c) =>
+        [c.nombre, c.razonSocial, c.nombreFantasia, c.codigo, c.documento, c.ruc]
+          .some((v) => v && String(v).toLowerCase().includes(q))
+      );
+    }
+    return porEstado ? ordenados.slice(0, limite) : ordenados;
+  }, [ordenados, busqueda, hayBusqueda, porEstado, limite]);
+
+  const hayMas = !hayBusqueda && (porEstado ? ordenados.length > limite : crudos.length >= limite);
 
   return { clientes, cargando, error, total, hayMas };
 }

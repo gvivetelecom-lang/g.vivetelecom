@@ -1,5 +1,12 @@
 # CHANGELOG — Sistema Integral de Gestión de Clientes y Red MikroTik (Vive Telecom)
 
+## v1.48
+
+⚠️ Solo toca el lado público. No hay cambios en el servidor interno ni en `firestore.rules`. No hace falta crear ningún índice en Firebase.
+
+- **Fix: la lista de Clientes mostraba "No fue posible cargar la lista de clientes" al filtrar por estado** (Activos, Pendientes, Suspendidos, Dados de baja). La consulta combinaba filtro por estado con orden por nombre, lo que obliga a crear un índice compuesto en Firebase. Ahora, con un filtro de estado, se traen los clientes de ese estado y se ordenan por nombre en el navegador; sin filtro todo sigue igual. El paginado ("Cargar más"), el total y la búsqueda funcionan también con el filtro de estado.
+- **Mismo arreglo en "Operaciones por lote"** (suspender / rehabilitar), que usaba la misma consulta. Además la lista sube de 200 a 1000 clientes.
+
 ## v1.47
 
 ⚠️ Solo toca el lado público (repositorio-github-publico). No hay cambios en el servidor interno ni en `firestore.rules`. Hay un archivo nuevo: `logo-vive.png`.

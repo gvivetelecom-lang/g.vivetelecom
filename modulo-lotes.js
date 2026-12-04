@@ -34,11 +34,19 @@ function useClientesParaLote(accion) {
     setCargando(true);
     const estado = accion === 'suspender' ? 'activo' : accion === 'rehabilitar' ? 'suspendido' : null;
 
-    let ref = db.collection('clientes').orderBy('nombre').limit(200);
-    if (estado) ref = db.collection('clientes').where('estadoComercial', '==', estado).orderBy('nombre').limit(200);
+    // Con filtro de estado no se usa orderBy (exigiría un índice compuesto
+    // creado a mano); se ordena por nombre en el navegador.
+    const ref = estado
+      ? db.collection('clientes').where('estadoComercial', '==', estado).limit(1000)
+      : db.collection('clientes').orderBy('nombre').limit(1000);
 
     const unsub = ref.onSnapshot(
-      (snap) => { setClientes(snap.docs.map((d) => ({ id: d.id, ...d.data() }))); setCargando(false); },
+      (snap) => {
+        const filas = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        if (estado) filas.sort((x, y) => String(x.nombre ?? '').localeCompare(String(y.nombre ?? ''), 'es'));
+        setClientes(filas);
+        setCargando(false);
+      },
       (err) => { console.error(err); setCargando(false); }
     );
     return unsub;
