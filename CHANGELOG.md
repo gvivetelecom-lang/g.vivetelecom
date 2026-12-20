@@ -1,5 +1,22 @@
 # CHANGELOG — Sistema Integral de Gestión de Clientes y Red MikroTik (Vive Telecom)
 
+## v1.49
+
+⚠️ Solo toca el lado público (repositorio-github-publico) más **`firestore.rules`, que hay que redesplegar en Firebase** (`firebase deploy --only firestore:rules`). No hay cambios en el servidor interno ni hace falta reiniciar PM2. Sin las reglas nuevas el módulo muestra "Sin permiso".
+
+- **Nuevo módulo "Presupuestos"** (menú lateral; visible solo para superadmin y comercial, también en las reglas, porque incluye costos y márgenes).
+  - **Armado:** cada línea tiene descripción, cantidad, unidad, proveedor (texto), **costo**, **margen %**, **precio de venta** e **IVA** (10 %, 5 % o exenta, elegido línea por línea). El precio se calcula como costo + margen sobre el costo; también se puede escribir el precio y el margen se calcula. Hay un margen general que se aplica a todas las líneas y se ajusta línea por línea. Moneda del presupuesto: dólares o guaraníes. El IVA se suma sobre el precio de cada línea. Muestra en pantalla el costo y la ganancia (internos).
+  - **Para quién:** un cliente ya cargado o un **prospecto** (nombre, RUC, teléfono, correo, dirección), más el campo **"Persona que solicitó el presupuesto"** (y su contacto) para saber quién lo pidió dentro de una persona jurídica.
+  - **Condiciones libres por presupuesto:** fecha de emisión, validez en días, forma de pago, plazo de entrega y observaciones.
+  - **Numeración:** `PRE-2026-0001`, correlativa por año. Una **nueva revisión** de un presupuesto ya enviado crea un borrador nuevo con el sufijo `-R2`, `-R3`…
+  - **Estados con historial:** Borrador → Enviado → Aprobado → **Cobrado**, o Rechazado / Anulado. Cada cambio queda en un historial que no se puede editar (quién, cuándo, estado anterior y nuevo, motivo). El motivo es obligatorio al rechazar o anular y opcional en los demás. Al pasar a **Cobrado** se registra forma de cobro (efectivo o transferencia), número de transferencia (obligatorio si es transferencia), monto y fecha.
+  - **Bloqueo:** un presupuesto enviado ya no se puede editar (ni en pantalla ni en las reglas); para cambiarlo se crea una revisión.
+  - **PDF** (botón "Descargar PDF"): logo, número, fecha, validez, datos del destinatario y "a la atención de", tabla de productos, subtotal, IVA 5 % / 10 % y total, condiciones, y la firma de **quien está logueado** (nombre y correo). Nunca incluye costo, margen ni proveedor. Los borradores y los anulados llevan marca de agua.
+  - **Listado:** tarjetas (borradores, enviados sin respuesta, vencidos, aprobados por cobrar con su monto, cobrados), filtro por estado y búsqueda por número, cliente, persona que solicitó o firmante. Un presupuesto Enviado con la validez pasada se marca como **vencido** (es un aviso, no un estado).
+  - **Ficha del cliente:** nueva tarjeta "Presupuestos" con su historial y botón "Nuevo presupuesto".
+- **Reglas de Firestore:** colecciones `presupuestos` (con `historial`) y contadores `presupuestos_AAAA`.
+- Corrección menor: se eliminaron avisos de React por listas sin clave en los buscadores de cliente.
+
 ## v1.48
 
 ⚠️ Solo toca el lado público. No hay cambios en el servidor interno ni en `firestore.rules`. No hace falta crear ningún índice en Firebase.

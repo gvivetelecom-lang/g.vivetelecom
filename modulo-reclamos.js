@@ -350,7 +350,7 @@ function FormularioReclamo({ clienteIdFijo, onCancelar, onCompletado }) {
                     <span><strong>${clienteElegido.nombre}</strong> <span class="mono texto-secundario">${clienteElegido.codigo}</span></span>
                     <button type="button" class="btn btn-secundario" style=${{ padding: '4px 10px' }} onClick=${() => { setClienteId(''); setBusquedaCliente(''); }}>Cambiar</button>
                   </div>`
-              : html`
+              : html`<${React.Fragment}>
                   <input type="text" placeholder="Buscar por nombre, razón social, código, documento o RUC…" value=${busquedaCliente} onInput=${(e) => setBusquedaCliente(e.target.value)} />
                   ${coincidencias.length > 0 && html`
                     <div style=${{ border: '1px solid var(--color-borde)', borderRadius: '6px', marginTop: '4px' }}>
@@ -360,7 +360,7 @@ function FormularioReclamo({ clienteIdFijo, onCancelar, onCompletado }) {
                           ${c.razonSocial && html`<span class="texto-secundario"> · ${c.razonSocial}</span>`}
                         </div>`)}
                     </div>`}
-                  ${busquedaCliente.trim() && coincidencias.length === 0 && html`<div class="texto-secundario" style=${{ marginTop: '4px' }}>Sin coincidencias.</div>`}`}
+                  ${busquedaCliente.trim() && coincidencias.length === 0 && html`<div class="texto-secundario" style=${{ marginTop: '4px' }}>Sin coincidencias.</div>`}<//>`}
           </div>`}
 
         ${clienteId && servicios.length > 0 && html`
@@ -477,7 +477,7 @@ function PanelTecnicos({ onCerrar }) {
               <div>
                 <span style=${{ fontWeight: 500, opacity: t.activo ? 1 : 0.5 }}>${t.nombre}</span>
                 ${t.email && html`<span class="texto-secundario"> · ${t.email}</span>`}
-                ${!t.activo && html` <span class="etiqueta-estado etiqueta-inactivo">Inactivo</span>`}
+                ${!t.activo && html`<span class="etiqueta-estado etiqueta-inactivo" style=${{ marginLeft: '6px' }}>Inactivo</span>`}
               </div>
               <button class="btn btn-secundario" style=${{ padding: '4px 10px' }} onClick=${() => alternar(t)}>${t.activo ? 'Desactivar' : 'Activar'}</button>
             </div>`)}

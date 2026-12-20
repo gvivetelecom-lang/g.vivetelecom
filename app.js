@@ -6,7 +6,7 @@ const { useState, useEffect, useMemo } = React;
 
 // Versión del sistema — se actualiza en cada entrega, coincide con el
 // CHANGELOG.md del repositorio.
-const VERSION_SISTEMA = 'v1.48';
+const VERSION_SISTEMA = 'v1.49';
 
 // Cuenta documentos de una consulta de forma segura. Usa la
 // agregación count() del servidor cuando está disponible (más rápida
@@ -53,6 +53,7 @@ const MENU = [
   { id: 'lotes', icono: 'fa-layer-group', label: 'Operaciones por lote' },
   { id: 'adicionales', icono: 'fa-toolbox', label: 'Servicios adicionales' },
   { id: 'reclamos', icono: 'fa-headset', label: 'Reclamos' },
+  { id: 'presupuestos', icono: 'fa-file-signature', label: 'Presupuestos', permiso: 'presupuestos.ver' },
   { id: 'alertas', icono: 'fa-triangle-exclamation', label: 'Alertas' },
   { id: 'auditoria', icono: 'fa-clock-rotate-left', label: 'Historial y auditoría' },
   { id: 'usuarios', icono: 'fa-user-shield', label: 'Usuarios y permisos', permiso: 'usuarios.ver' },
@@ -91,6 +92,9 @@ function puedeVerModulo(item, rol) {
   // usuario no podría ejecutar (sección 28 de los lineamientos).
   if (item.permiso === 'usuarios.ver') {
     return rol === 'superadmin';
+  }
+  if (item.permiso === 'presupuestos.ver') {
+    return rol === 'superadmin' || rol === 'comercial';
   }
   return true;
 }
@@ -292,6 +296,8 @@ function AppShell({ usuario, rol }) {
           ? html`<${ModuloRouters} usuarioId=${usuario.uid} />`
           : ruta === 'reclamos'
           ? html`<${ModuloReclamos} usuarioId=${usuario.uid} rol=${rol} navegarACliente=${navegarACliente} />`
+          : ruta === 'presupuestos'
+          ? html`<${ModuloPresupuestos} rol=${rol} navegarACliente=${navegarACliente} />`
           : ruta === 'alertas'
           ? html`<${ModuloAlertas} navegarA=${setRuta} />`
           : ruta === 'usuarios'
