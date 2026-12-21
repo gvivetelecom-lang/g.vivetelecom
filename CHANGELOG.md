@@ -1,5 +1,11 @@
 # CHANGELOG — Sistema Integral de Gestión de Clientes y Red MikroTik (Vive Telecom)
 
+## v1.50
+
+⚠️ Solo toca el lado público (repositorio-github-publico). No hay cambios en el servidor interno ni en `firestore.rules`.
+
+- **Reclamos: editar Asunto y Descripción.** En el detalle de un reclamo hay un botón **Editar**, visible mientras el reclamo está en Abierto, Asignado, En proceso o En espera. No aparece en Resuelto, Cerrado ni Cancelado. El asunto no puede quedar vacío. Cada edición queda en el historial de seguimiento ("Asunto cambiado de «…» a «…»", "Descripción modificada") con quién y cuándo. El número, el cliente y el estado no cambian. Disponible para los mismos roles que gestionan reclamos (el auditor no).
+
 ## v1.49
 
 ⚠️ Solo toca el lado público (repositorio-github-publico) más **`firestore.rules`, que hay que redesplegar en Firebase** (`firebase deploy --only firestore:rules`). No hay cambios en el servidor interno ni hace falta reiniciar PM2. Sin las reglas nuevas el módulo muestra "Sin permiso".

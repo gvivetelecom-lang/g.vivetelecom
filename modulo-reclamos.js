@@ -664,6 +664,7 @@ const ICONO_SEGUIMIENTO = {
   estado: 'fa-arrows-rotate',
   asignacion: 'fa-user-check',
   plazo: 'fa-calendar-day',
+  edicion: 'fa-pen',
 };
 
 function DetalleReclamo({ reclamoId, rol, volver, navegarACliente }) {
@@ -679,6 +680,9 @@ function DetalleReclamo({ reclamoId, rol, volver, navegarACliente }) {
   const [tecnicoElegido, setTecnicoElegido] = useState('');
   const [nuevoPlazo, setNuevoPlazo] = useState('');
   const [motivoPlazo, setMotivoPlazo] = useState('');
+  const [editando, setEditando] = useState(false);
+  const [asuntoEdit, setAsuntoEdit] = useState('');
+  const [descripcionEdit, setDescripcionEdit] = useState('');
   const [trabajando, setTrabajando] = useState(false);
   const [error, setError] = useState(null);
 
@@ -719,6 +723,36 @@ function DetalleReclamo({ reclamoId, rol, volver, navegarACliente }) {
         setError('El navegador bloqueó la ventana de impresión. Permití las ventanas emergentes para este sitio y probá de nuevo.');
       } else { throw err; }
     }
+  });
+
+  // Asunto y descripción solo se editan mientras el reclamo sigue abierto
+  // (no resuelto, cerrado ni cancelado).
+  const editable = puedeGestionar && ESTADOS_RECLAMO_ABIERTOS.includes(reclamo.estado);
+
+  const empezarEdicion = () => {
+    setAsuntoEdit(reclamo.asunto ?? '');
+    setDescripcionEdit(reclamo.descripcion ?? '');
+    setError(null);
+    setEditando(true);
+  };
+
+  const guardarEdicion = () => ejecutar(async () => {
+    const asunto = asuntoEdit.trim();
+    const descripcion = descripcionEdit.trim();
+    if (!asunto) { setError('El asunto no puede quedar vacío.'); return; }
+    const cambioAsunto = asunto !== (reclamo.asunto ?? '');
+    const cambioDescripcion = descripcion !== (reclamo.descripcion ?? '');
+    if (!cambioAsunto && !cambioDescripcion) { setEditando(false); return; }
+
+    const partes = [];
+    if (cambioAsunto) partes.push(`Asunto cambiado de «${reclamo.asunto}» a «${asunto}».`);
+    if (cambioDescripcion) partes.push(reclamo.descripcion ? 'Descripción modificada.' : 'Descripción agregada.');
+    await agregarSeguimientoReclamo(
+      reclamo.id,
+      { tipo: 'edicion', texto: partes.join(' ') },
+      { asunto, descripcion }
+    );
+    setEditando(false);
   });
 
   const agregarNota = () => ejecutar(async () => {
@@ -792,6 +826,10 @@ function DetalleReclamo({ reclamoId, rol, volver, navegarACliente }) {
       <div class="flex items-center justify-between gap-16" style=${{ marginBottom: '16px', flexWrap: 'wrap' }}>
         <button class="btn btn-secundario" onClick=${volver}><i class="fa-solid fa-arrow-left"></i> Volver</button>
         <div class="flex items-center gap-8">
+          ${editable && !editando && html`
+            <button class="btn btn-secundario" onClick=${empezarEdicion} disabled=${trabajando}>
+              <i class="fa-solid fa-pen"></i> Editar
+            </button>`}
           <button class="btn btn-secundario" onClick=${imprimir} disabled=${trabajando}>
             <i class="fa-solid fa-print"></i> Imprimir orden
           </button>
@@ -802,8 +840,25 @@ function DetalleReclamo({ reclamoId, rol, volver, navegarACliente }) {
 
       <div class="card" style=${{ marginBottom: '16px' }}>
         <div class="mono texto-secundario">${reclamo.numero}</div>
-        <h1 style=${{ fontSize: 'var(--texto-titulo-principal)', margin: '4px 0 12px' }}>${reclamo.asunto}</h1>
-        ${reclamo.descripcion && html`<p style=${{ whiteSpace: 'pre-wrap', marginTop: 0 }}>${reclamo.descripcion}</p>`}
+        ${editando && editable
+          ? html`
+              <div style=${{ margin: '8px 0 16px' }}>
+                <div class="campo">
+                  <label>Asunto</label>
+                  <input type="text" value=${asuntoEdit} onInput=${(e) => setAsuntoEdit(e.target.value)} />
+                </div>
+                <div class="campo">
+                  <label>Descripción</label>
+                  <textarea rows="4" value=${descripcionEdit} onInput=${(e) => setDescripcionEdit(e.target.value)} style=${{ width: '100%' }}></textarea>
+                </div>
+                <div class="flex gap-8">
+                  <button class="btn btn-principal" onClick=${guardarEdicion} disabled=${trabajando}>${trabajando ? 'Guardando…' : 'Guardar cambios'}</button>
+                  <button class="btn btn-secundario" onClick=${() => { setEditando(false); setError(null); }} disabled=${trabajando}>Cancelar</button>
+                </div>
+              </div>`
+          : html`
+              <h1 style=${{ fontSize: 'var(--texto-titulo-principal)', margin: '4px 0 12px' }}>${reclamo.asunto}</h1>
+              ${reclamo.descripcion && html`<p style=${{ whiteSpace: 'pre-wrap', marginTop: 0 }}>${reclamo.descripcion}</p>`}`}
 
         <div class="flex gap-16" style=${{ flexWrap: 'wrap' }}>
           <div style=${{ flex: '1 1 200px' }}>
