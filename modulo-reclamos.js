@@ -682,6 +682,7 @@ const ICONO_SEGUIMIENTO = {
   asignacion: 'fa-user-check',
   plazo: 'fa-calendar-day',
   edicion: 'fa-pen',
+  cobro: 'fa-money-bill-wave',
 };
 
 function DetalleReclamo({ reclamoId, rol, volver, navegarACliente }) {
@@ -934,6 +935,8 @@ function DetalleReclamo({ reclamoId, rol, volver, navegarACliente }) {
 
       ${error && html`<div class="login-error">${error}</div>`}
 
+      ${puedeGestionarCobros(rol) && reclamo.estado !== 'cancelado' && html`<${PanelCobroReclamo} key=${reclamo.id} reclamo=${reclamo} />`}
+
       ${puedeGestionar && !finalizado && html`
         <div class="card" style=${{ marginBottom: '16px' }}>
           <div class="card-titulo">Acciones</div>
@@ -1116,6 +1119,8 @@ function ModuloReclamos({ usuarioId, rol, navegarACliente }) {
   const [abierto, setAbierto] = useState(null);
   const [creado, setCreado] = useState(null);
   const [mostrarTecnicos, setMostrarTecnicos] = useState(false);
+  const [vista, setVista] = useState('lista');
+  const [mostrarTarifario, setMostrarTarifario] = useState(false);
   const puedeGestionar = puedeGestionarReclamos(rol);
 
   const resumen = useMemo(() => {
@@ -1155,11 +1160,36 @@ function ModuloReclamos({ usuarioId, rol, navegarACliente }) {
     return html`<${DetalleReclamo} reclamoId=${abierto} rol=${rol} volver=${() => setAbierto(null)} navegarACliente=${navegarACliente} />`;
   }
 
+  if (vista === 'cobros' && puedeGestionarCobros(rol)) {
+    return html`
+      <div>
+        <div class="flex items-center justify-between gap-16" style=${{ marginBottom: '16px' }}>
+          <h1 style=${{ fontSize: 'var(--texto-titulo-principal)', margin: 0 }}>Cobros de reclamos</h1>
+          <div class="flex gap-8">
+            <button class="btn btn-secundario" onClick=${() => setMostrarTarifario(!mostrarTarifario)}>
+              <i class="fa-solid fa-tags"></i> Tarifario
+            </button>
+            <button class="btn btn-secundario" onClick=${() => setVista('lista')}>← Volver a reclamos</button>
+          </div>
+        </div>
+        ${mostrarTarifario && html`<${PanelTarifario} onCerrar=${() => setMostrarTarifario(false)} />`}
+        <${InformeCobros} onAbrir=${(id) => { setVista('lista'); setAbierto(id); }} />
+      </div>
+    `;
+  }
+
   return html`
     <div>
       <div class="flex items-center justify-between gap-16" style=${{ marginBottom: '16px' }}>
         <h1 style=${{ fontSize: 'var(--texto-titulo-principal)', margin: 0 }}>Reclamos</h1>
         <div class="flex gap-8">
+          ${puedeGestionarCobros(rol) && html`
+            <button class="btn btn-secundario" onClick=${() => setVista('cobros')}>
+              <i class="fa-solid fa-sack-dollar"></i> Cobros
+            </button>
+            <button class="btn btn-secundario" onClick=${() => setMostrarTarifario(!mostrarTarifario)}>
+              <i class="fa-solid fa-tags"></i> Tarifario
+            </button>`}
           ${puedeAdministrarTecnicos(rol) && html`
             <button class="btn btn-secundario" onClick=${() => setMostrarTecnicos(!mostrarTecnicos)}>
               <i class="fa-solid fa-user-gear"></i> Técnicos
@@ -1172,6 +1202,7 @@ function ModuloReclamos({ usuarioId, rol, navegarACliente }) {
       </div>
 
       ${mostrarTecnicos && html`<${PanelTecnicos} onCerrar=${() => setMostrarTecnicos(false)} />`}
+      ${mostrarTarifario && html`<${PanelTarifario} onCerrar=${() => setMostrarTarifario(false)} />`}
 
       ${mostrarAlta && html`
         <${FormularioReclamo}

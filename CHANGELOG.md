@@ -1,5 +1,14 @@
 # CHANGELOG — Sistema Integral de Gestión de Clientes y Red MikroTik (Vive Telecom)
 
+## v1.52
+
+⚠️ **Requiere desplegar `firestore.rules`** (colección nueva `tarifas` y protección de los datos de cobro del reclamo). Sin cambios en el servidor interno.
+
+- **Tarifario de servicios técnicos** (botón "Tarifario" en Reclamos, solo superadmin): código, descripción y precio por servicio. Se pueden agregar, editar, cambiar precios y desactivar (nunca borrar). Cada cambio de precio queda en un historial. Un botón carga las 9 tarifas de la planilla actual (VT-TI-001 a 009).
+- **Cobro por reclamo** (solo superadmin, también en reclamos resueltos o cerrados): se eligen uno o varios servicios del tarifario; el reclamo guarda una copia del precio del momento, por lo que cambiar el tarifario no altera lo ya cargado. Opción "Sin cargo" con motivo obligatorio. Los importes IVA incluido, en guaraníes, sin horas.
+- **Informe de cobros** (botón "Cobros" en Reclamos): filtros por fechas, razón social, cobro (con cargo / sin cargo / sin definir), estado y búsqueda; totales; **exportar a Excel** (hoja de detalle + resumen por razón social) y **PDF para entregar al cliente** (logo, período, detalle de servicios y total).
+- Reglas: solo el superadmin puede escribir `cargos`, `totalCobro`, `sinCargo` y `motivoSinCargo` en un reclamo, y leer/editar `tarifas`.
+
 ## v1.51
 
 ⚠️ Solo toca el lado público (repositorio-github-publico). No hay cambios en el servidor interno ni en `firestore.rules`.
