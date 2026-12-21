@@ -1,5 +1,12 @@
 # CHANGELOG — Sistema Integral de Gestión de Clientes y Red MikroTik (Vive Telecom)
 
+## v1.51
+
+⚠️ Solo toca el lado público (repositorio-github-publico). No hay cambios en el servidor interno ni en `firestore.rules`.
+
+- **Reclamos: columna "Razón social"** en el listado, entre Cliente y Prioridad (Nº, Asunto, Cliente, Razón social, Prioridad, Estado, Asignado, Creado). Si el cliente no tiene razón social se muestra "—".
+- El buscador de Reclamos ahora también encuentra por razón social, y el detalle del reclamo la muestra debajo del nombre del cliente.
+
 ## v1.50
 
 ⚠️ Solo toca el lado público (repositorio-github-publico). No hay cambios en el servidor interno ni en `firestore.rules`.

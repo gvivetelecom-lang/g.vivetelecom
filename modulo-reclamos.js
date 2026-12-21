@@ -231,6 +231,23 @@ function useTecnicos() {
   return tecnicos;
 }
 
+// id de cliente → razón social (para la columna "Razón social" y la búsqueda)
+function useRazonesSocialesGlobal() {
+  const [mapa, setMapa] = useState({});
+  useEffect(() => {
+    const unsub = db.collection('clientes').onSnapshot(
+      (snap) => {
+        const m = {};
+        snap.docs.forEach((d) => { m[d.id] = d.data().razonSocial ?? null; });
+        setMapa(m);
+      },
+      (err) => console.error(err)
+    );
+    return unsub;
+  }, []);
+  return mapa;
+}
+
 function emailActualReclamos() {
   return (auth.currentUser?.email ?? '').toLowerCase();
 }
@@ -670,6 +687,7 @@ const ICONO_SEGUIMIENTO = {
 function DetalleReclamo({ reclamoId, rol, volver, navegarACliente }) {
   const [reclamo, setReclamo] = useState(undefined);
   const [nombreCliente, setNombreCliente] = useState(null);
+  const [razonSocialCliente, setRazonSocialCliente] = useState(null);
   const seguimientos = useSeguimientosReclamo(reclamoId);
   const tecnicos = useTecnicos();
   const puedeGestionar = puedeGestionarReclamos(rol);
@@ -697,7 +715,10 @@ function DetalleReclamo({ reclamoId, rol, volver, navegarACliente }) {
   useEffect(() => {
     if (!reclamo?.clienteId) return;
     db.collection('clientes').doc(reclamo.clienteId).get()
-      .then((d) => setNombreCliente(d.exists ? d.data().nombre : null))
+      .then((d) => {
+        setNombreCliente(d.exists ? d.data().nombre : null);
+        setRazonSocialCliente(d.exists ? (d.data().razonSocial ?? null) : null);
+      })
       .catch(() => {});
   }, [reclamo?.clienteId]);
 
@@ -866,6 +887,7 @@ function DetalleReclamo({ reclamoId, rol, volver, navegarACliente }) {
             <div style=${{ cursor: navegarACliente ? 'pointer' : 'default', fontWeight: 500 }} onClick=${() => navegarACliente && navegarACliente(reclamo.clienteId)}>
               ${nombreCliente ?? reclamo.clienteId} ${navegarACliente && html`<i class="fa-solid fa-arrow-up-right-from-square texto-secundario"></i>`}
             </div>
+            ${razonSocialCliente && html`<div class="texto-secundario">Razón social: ${razonSocialCliente}</div>`}
           </div>
           <div style=${{ flex: '1 1 160px' }}>
             <div class="texto-secundario">Categoría</div>
@@ -988,7 +1010,7 @@ function DetalleReclamo({ reclamoId, rol, volver, navegarACliente }) {
 // Fila compartida (tabla global y tarjeta de la ficha)
 // ---------------------------------------------------------------------
 
-function FilaReclamo({ r, nombreCliente, mostrarCliente, onClick }) {
+function FilaReclamo({ r, nombreCliente, razonSocial, mostrarCliente, onClick }) {
   return html`
     <tr style=${{ borderBottom: '1px solid var(--color-borde)', cursor: 'pointer' }} onClick=${onClick}>
       <td style=${estiloTd} class="mono">${r.numero}</td>
@@ -996,7 +1018,10 @@ function FilaReclamo({ r, nombreCliente, mostrarCliente, onClick }) {
         <div>${r.asunto}</div>
         <div class="texto-secundario">${CATEGORIAS_RECLAMO[r.categoria] ?? r.categoria}</div>
       </td>
-      ${mostrarCliente && html`<td style=${estiloTd}>${nombreCliente ?? '—'}</td>`}
+      ${mostrarCliente && html`<${React.Fragment}>
+        <td style=${estiloTd}>${nombreCliente ?? '—'}</td>
+        <td style=${estiloTd} class="texto-secundario">${razonSocial || '—'}</td>
+      <//>`}
       <td style=${estiloTd}><${EtiquetaPrioridadReclamo} prioridad=${r.prioridad} /></td>
       <td style=${estiloTd}><${EtiquetaEstadoReclamo} estado=${r.estado} /></td>
       <td style=${estiloTd} class="texto-secundario">${r.asignadoA ?? 'Sin asignar'}</td>
@@ -1082,6 +1107,7 @@ function ModuloReclamos({ usuarioId, rol, navegarACliente }) {
   const [limite, setLimite] = useState(300);
   const { reclamos, cargando, error } = useReclamosGlobal(limite);
   const nombresClientes = useNombresClientesGlobal();
+  const razonesSociales = useRazonesSocialesGlobal();
   const [filtroEstado, setFiltroEstado] = useState('abiertos');
   const [filtroPrioridad, setFiltroPrioridad] = useState('todas');
   const [soloMios, setSoloMios] = useState(false);
@@ -1118,11 +1144,12 @@ function ModuloReclamos({ usuarioId, rol, navegarACliente }) {
       if (soloMios && (r.asignadoEmail ?? '').toLowerCase() !== emailActualReclamos()) return false;
       if (q) {
         const cli = (nombresClientes[r.clienteId] ?? '').toLowerCase();
-        if (![r.numero, r.asunto, r.asignadoA, cli].some((v) => v && String(v).toLowerCase().includes(q))) return false;
+        const razon = (razonesSociales[r.clienteId] ?? '').toLowerCase();
+        if (![r.numero, r.asunto, r.asignadoA, cli, razon].some((v) => v && String(v).toLowerCase().includes(q))) return false;
       }
       return true;
     });
-  }, [reclamos, filtroEstado, filtroPrioridad, soloMios, busqueda, nombresClientes, usuarioId]);
+  }, [reclamos, filtroEstado, filtroPrioridad, soloMios, busqueda, nombresClientes, razonesSociales, usuarioId]);
 
   if (abierto) {
     return html`<${DetalleReclamo} reclamoId=${abierto} rol=${rol} volver=${() => setAbierto(null)} navegarACliente=${navegarACliente} />`;
@@ -1166,7 +1193,7 @@ function ModuloReclamos({ usuarioId, rol, navegarACliente }) {
         <div class="flex gap-16" style=${{ flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <div class="campo" style=${{ flex: '1 1 220px', marginBottom: 0 }}>
             <label>Buscar</label>
-            <input type="text" placeholder="Número, asunto, cliente o técnico…" value=${busqueda} onInput=${(e) => setBusqueda(e.target.value)} />
+            <input type="text" placeholder="Número, asunto, cliente, razón social o técnico…" value=${busqueda} onInput=${(e) => setBusqueda(e.target.value)} />
           </div>
           <div class="campo" style=${{ flex: '0 1 200px', marginBottom: 0 }}>
             <label>Estado</label>
@@ -1204,6 +1231,7 @@ function ModuloReclamos({ usuarioId, rol, navegarACliente }) {
                     <th style=${estiloTh}>Nº</th>
                     <th style=${estiloTh}>Asunto</th>
                     <th style=${estiloTh}>Cliente</th>
+                    <th style=${estiloTh}>Razón social</th>
                     <th style=${estiloTh}>Prioridad</th>
                     <th style=${estiloTh}>Estado</th>
                     <th style=${estiloTh}>Asignado</th>
@@ -1211,7 +1239,7 @@ function ModuloReclamos({ usuarioId, rol, navegarACliente }) {
                   </tr>
                 </thead>
                 <tbody>
-                  ${filtrados.map((r) => html`<${FilaReclamo} key=${r.id} r=${r} mostrarCliente=${true} nombreCliente=${nombresClientes[r.clienteId]} onClick=${() => setAbierto(r.id)} />`)}
+                  ${filtrados.map((r) => html`<${FilaReclamo} key=${r.id} r=${r} mostrarCliente=${true} nombreCliente=${nombresClientes[r.clienteId]} razonSocial=${razonesSociales[r.clienteId]} onClick=${() => setAbierto(r.id)} />`)}
                 </tbody>
               </table>`}
         ${!cargando && reclamos.length >= limite && html`
