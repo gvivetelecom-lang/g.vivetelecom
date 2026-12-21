@@ -374,8 +374,8 @@ function exportarExcelCobros(filas, desde, hasta) {
 async function descargarPdfCobros(filas, destinatario, desde, hasta) {
   if (!window.jspdf || !window.jspdf.jsPDF) throw new Error('jspdf-no-cargado');
   const { jsPDF } = window.jspdf;
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
-  const ANCHO = 210, MARGEN = 15, DER = ANCHO - MARGEN;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4', orientation: 'landscape' });
+  const ANCHO = 297, MARGEN = 15, DER = ANCHO - MARGEN;
   const NARANJA = [242, 107, 29];
   const logo = await cargarLogoPres();
   const conCargo = filas.filter((f) => f.cobro === 'con_cargo' && f.total > 0)
@@ -422,13 +422,13 @@ async function descargarPdfCobros(filas, destinatario, desde, hasta) {
     theme: 'grid',
     styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 2, lineColor: [210, 210, 210], textColor: [30, 30, 30], valign: 'top' },
     headStyles: { fillColor: NARANJA, textColor: 255, fontStyle: 'bold' },
-    columnStyles: { 0: { cellWidth: 20 }, 1: { cellWidth: 24 }, [colImporte]: { cellWidth: 28, halign: 'right' } },
+    columnStyles: { 0: { cellWidth: 24 }, 1: { cellWidth: 28 }, [colImporte]: { cellWidth: 36, halign: 'right' } },
     didParseCell: (d) => { if (d.section === 'head' && d.column.index === colImporte) d.cell.styles.halign = 'right'; },
   });
 
   doc.autoTable({
     startY: doc.lastAutoTable.finalY + 4,
-    margin: { left: 110, right: MARGEN },
+    margin: { left: DER - 100, right: MARGEN },
     body: [['TOTAL (IVA incluido)', fmtGsCobro(total)]],
     theme: 'plain',
     styles: { fontSize: 11, cellPadding: 2, fontStyle: 'bold', fillColor: [253, 236, 224] },
@@ -442,7 +442,7 @@ async function descargarPdfCobros(filas, destinatario, desde, hasta) {
   for (let i = 1; i <= paginas; i++) {
     doc.setPage(i);
     doc.setFontSize(8); doc.setTextColor(140);
-    doc.text(`Vive Telecom S.A. · Página ${i} de ${paginas}`, ANCHO / 2, 289, { align: 'center' });
+    doc.text(`Vive Telecom S.A. · Página ${i} de ${paginas}`, ANCHO / 2, 202, { align: 'center' });
   }
   const limpio = String(destinatario).replace(/[^\w\-]+/g, '_').slice(0, 40);
   doc.save(`servicios-tecnicos_${limpio}_${desde}_${hasta}.pdf`);

@@ -268,13 +268,16 @@ function useReclamosCliente(clienteId) {
   return reclamos;
 }
 
-function useReclamosGlobal(limite) {
+function useReclamosGlobal(limite, desde) {
   const [reclamos, setReclamos] = useState([]);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState(null);
   useEffect(() => {
     setError(null);
-    const unsub = db.collection('reclamos').orderBy('fechaCreacion', 'desc').limit(limite).onSnapshot(
+    // Con "desde" se consulta el rango en el servidor (mismo campo que el orden: no requiere índice)
+    let consulta = db.collection('reclamos');
+    if (desde) consulta = consulta.where('fechaCreacion', '>=', firebase.firestore.Timestamp.fromDate(new Date(desde + 'T00:00:00')));
+    const unsub = consulta.orderBy('fechaCreacion', 'desc').limit(limite).onSnapshot(
       (snap) => {
         setReclamos(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
         setCargando(false);
@@ -288,7 +291,7 @@ function useReclamosGlobal(limite) {
       }
     );
     return unsub;
-  }, [limite]);
+  }, [limite, desde]);
   return { reclamos, cargando, error };
 }
 
@@ -1108,7 +1111,9 @@ function TarjetaResumenReclamo({ titulo, valor, color, onClick, activa }) {
 
 function ModuloReclamos({ usuarioId, rol, navegarACliente }) {
   const [limite, setLimite] = useState(300);
-  const { reclamos, cargando, error } = useReclamosGlobal(limite);
+  const [fechaDesde, setFechaDesde] = useState('');
+  const [fechaHasta, setFechaHasta] = useState('');
+  const { reclamos, cargando, error } = useReclamosGlobal(limite, fechaDesde);
   const nombresClientes = useNombresClientesGlobal();
   const razonesSociales = useRazonesSocialesGlobal();
   const [filtroEstado, setFiltroEstado] = useState('abiertos');
@@ -1146,6 +1151,10 @@ function ModuloReclamos({ usuarioId, rol, navegarACliente }) {
       if (filtroEstado === 'por_vencer' && estadoPlazoReclamo(r) !== 'amarillo') return false;
       if (!['abiertos', 'todos', 'vencidos', 'por_vencer'].includes(filtroEstado) && r.estado !== filtroEstado) return false;
       if (filtroPrioridad !== 'todas' && r.prioridad !== filtroPrioridad) return false;
+      if (fechaHasta) {
+        const f = fechaDeReclamo(r.fechaCreacion);
+        if (f && f > new Date(fechaHasta + 'T23:59:59.999')) return false;
+      }
       if (soloMios && (r.asignadoEmail ?? '').toLowerCase() !== emailActualReclamos()) return false;
       if (q) {
         const cli = (nombresClientes[r.clienteId] ?? '').toLowerCase();
@@ -1154,7 +1163,7 @@ function ModuloReclamos({ usuarioId, rol, navegarACliente }) {
       }
       return true;
     });
-  }, [reclamos, filtroEstado, filtroPrioridad, soloMios, busqueda, nombresClientes, razonesSociales, usuarioId]);
+  }, [reclamos, filtroEstado, filtroPrioridad, fechaHasta, soloMios, busqueda, nombresClientes, razonesSociales, usuarioId]);
 
   if (abierto) {
     return html`<${DetalleReclamo} reclamoId=${abierto} rol=${rol} volver=${() => setAbierto(null)} navegarACliente=${navegarACliente} />`;
@@ -1243,6 +1252,15 @@ function ModuloReclamos({ usuarioId, rol, navegarACliente }) {
               ${Object.entries(PRIORIDADES_RECLAMO).map(([v, info]) => html`<option key=${v} value=${v}>${info.etiqueta}</option>`)}
             </select>
           </div>
+          <div class="campo" style=${{ flex: '0 1 150px', marginBottom: 0 }}>
+            <label>Creado desde</label>
+            <input type="date" value=${fechaDesde} onInput=${(e) => setFechaDesde(e.target.value)} />
+          </div>
+          <div class="campo" style=${{ flex: '0 1 150px', marginBottom: 0 }}>
+            <label>Creado hasta</label>
+            <input type="date" value=${fechaHasta} onInput=${(e) => setFechaHasta(e.target.value)} />
+          </div>
+          ${(fechaDesde || fechaHasta) && html`<button class="btn btn-secundario" onClick=${() => { setFechaDesde(''); setFechaHasta(''); }}>Quitar fechas</button>`}
           <label style=${{ display: 'flex', alignItems: 'center', gap: '6px', paddingBottom: '8px' }}>
             <input type="checkbox" checked=${soloMios} onChange=${(e) => setSoloMios(e.target.checked)} /> Asignados a mí
           </label>

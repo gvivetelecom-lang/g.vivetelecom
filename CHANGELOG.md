@@ -1,5 +1,12 @@
 # CHANGELOG — Sistema Integral de Gestión de Clientes y Red MikroTik (Vive Telecom)
 
+## v1.53
+
+Solo repositorio público; sin cambios en reglas ni servidor.
+
+- El PDF "Detalle de servicios técnicos" ahora sale en **A4 apaisado**.
+- **Reclamos: filtro por rango de fechas** (Creado desde / Creado hasta) junto a Buscar, Estado y Prioridad, con botón "Quitar fechas".
+
 ## v1.52
 
 ⚠️ **Requiere desplegar `firestore.rules`** (colección nueva `tarifas` y protección de los datos de cobro del reclamo). Sin cambios en el servidor interno.
