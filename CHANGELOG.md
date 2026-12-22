@@ -1,5 +1,14 @@
 # CHANGELOG — Sistema Integral de Gestión de Clientes y Red MikroTik (Vive Telecom)
 
+## v1.54
+
+Solo repositorio público; sin cambios en reglas ni servidor.
+
+- **Presupuestos: al guardar una revisión (R2, R3…), la versión anterior pasa a Anulado** si estaba Enviada o Aprobada, en la misma operación. Queda en su historial con el motivo "Reemplazado por la revisión …" y tu usuario. Si estaba Rechazada o Anulada no se toca.
+- El editor de la revisión avisa antes de guardar que la versión anterior pasará a Anulado.
+- Un presupuesto **Cobrado** ya no admite revisión (hay un cobro registrado).
+- Solo la última versión puede revisarse (antes se podía crear una R3 a partir de la R1 aunque existiera la R2).
+
 ## v1.53
 
 Solo repositorio público; sin cambios en reglas ni servidor.

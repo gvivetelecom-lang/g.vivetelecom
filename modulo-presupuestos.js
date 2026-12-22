@@ -29,6 +29,9 @@ const TRANSICIONES_PRESUPUESTO = {
   anulado:   [],
 };
 
+// Al guardar una revisión, la versión anterior en estos estados pasa a Anulado
+const ESTADOS_REEMPLAZABLES_PRESUPUESTO = ['enviado', 'aprobado'];
+
 // Estados en los que escribir el motivo es obligatorio
 const MOTIVO_OBLIGATORIO_PRESUPUESTO = ['rechazado', 'anulado'];
 
@@ -321,12 +324,34 @@ async function crearPresupuesto(datos, { origen = null } = {}) {
   if (origen) {
     // Revisión: mismo número base + sufijo -R2, -R3…
     const numeroBase = origen.numeroBase ?? origen.numero;
+    const origenRef = db.collection('presupuestos').doc(origen.id);
+    // Se relee el original: pudo cambiar de estado mientras se armaba la revisión
+    const origenActual = (await origenRef.get()).data();
+    if (!origenActual) throw Object.assign(new Error('origen-inexistente'), { codigoPres: 'origen-inexistente' });
+    if (origenActual.estado === 'cobrado') throw Object.assign(new Error('revision-cobrado'), { codigoPres: 'revision-cobrado' });
     const previas = await db.collection('presupuestos').where('numeroBase', '==', numeroBase).get();
-    const rev = previas.size + 1;
+    const revMax = Math.max(1, ...previas.docs.map((d) => d.data().revision ?? 1));
+    if ((origenActual.revision ?? 1) < revMax) throw Object.assign(new Error('revision-no-ultima'), { codigoPres: 'revision-no-ultima', revMax });
+    const rev = revMax + 1;
     const numero = `${numeroBase}-R${rev}`;
     const batch = db.batch();
     batch.set(presRef, { ...base, numero, numeroBase, revision: rev, origenId: origen.id });
     batch.set(histRef, entradaInicial);
+    // La versión anterior vigente (enviada o aprobada) pasa a Anulado
+    if (ESTADOS_REEMPLAZABLES_PRESUPUESTO.includes(origenActual.estado)) {
+      batch.update(origenRef, {
+        estado: 'anulado',
+        reemplazadoPor: numero,
+        ultimaModificacion: { usuarioId: uid, fecha: marcaTiempoServidor() },
+      });
+      batch.set(origenRef.collection('historial').doc(), {
+        tipo: 'estado',
+        texto: `Estado cambiado a Anulado. Reemplazado por la revisión ${numero}.`,
+        estadoAnterior: origenActual.estado, estadoNuevo: 'anulado',
+        motivo: `Reemplazado por la revisión ${numero}`,
+        usuarioId: uid, usuarioEmail: email, fecha: marcaTiempoServidor(),
+      });
+    }
     await batch.commit();
     return numero;
   }
@@ -679,9 +704,14 @@ function EditorPresupuesto({ presupuesto, origen, clienteIdFijo, onCancelar, onG
         onGuardado(numero, null);
       }
     } catch (err) {
-      setError(err.code === 'permission-denied'
+      const msgRevision = {
+        'revision-cobrado': 'Este presupuesto ya está cobrado y no admite revisiones. Si el cliente pide algo adicional, creá un presupuesto nuevo.',
+        'revision-no-ultima': `Ya existe una revisión más nueva (R${err.revMax}). Abrí la última versión para revisarla.`,
+        'origen-inexistente': 'El presupuesto original ya no existe.',
+      }[err.codigoPres];
+      setError(msgRevision ?? (err.code === 'permission-denied'
         ? 'Sin permiso para guardar (¿rol superadmin/comercial y reglas v1.49 desplegadas?).'
-        : 'No fue posible guardar el presupuesto.');
+        : 'No fue posible guardar el presupuesto.'));
       console.error(err);
       setGuardando(false);
     }
@@ -698,6 +728,11 @@ function EditorPresupuesto({ presupuesto, origen, clienteIdFijo, onCancelar, onG
       </div>
 
       ${error && html`<div class="login-error">${error}</div>`}
+      ${!presupuesto && origen && ESTADOS_REEMPLAZABLES_PRESUPUESTO.includes(origen.estado) && html`
+        <div class="card" style=${{ marginBottom: '16px', background: 'rgba(217,119,6,0.10)' }}>
+          <i class="fa-solid fa-triangle-exclamation" style=${{ color: '#D97706' }}></i>
+          Al guardar esta revisión, <strong>${origen.numero}</strong> pasará a <strong>Anulado</strong> (reemplazado por la nueva versión).
+        </div>`}
 
       <div class="card" style=${{ marginBottom: '16px' }}>
         <div class="card-titulo">Para quién es</div>
@@ -991,7 +1026,7 @@ function DetallePresupuesto({ presupuestoId, rol, volver, navegarACliente }) {
         <div class="flex items-center gap-8" style=${{ flexWrap: 'wrap' }}>
           <button class="btn btn-principal" onClick=${bajarPdf}><i class="fa-solid fa-file-pdf"></i> Descargar PDF</button>
           ${p.estado === 'borrador' && html`<button class="btn btn-secundario" onClick=${() => setEditando(true)}><i class="fa-solid fa-pen"></i> Editar</button>`}
-          ${p.estado !== 'borrador' && html`<button class="btn btn-secundario" onClick=${() => setRevisando(true)}><i class="fa-solid fa-code-branch"></i> Nueva revisión</button>`}
+          ${p.estado !== 'borrador' && p.estado !== 'cobrado' && html`<button class="btn btn-secundario" onClick=${() => setRevisando(true)}><i class="fa-solid fa-code-branch"></i> Nueva revisión</button>`}
           <${EtiquetaEstadoPresupuesto} estado=${p.estado} />
         </div>
       </div>
